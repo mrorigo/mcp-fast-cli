@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>
+            mcp-fast-cli | Deterministic MCP Workflows, No LLM Required
+        </title>
+        <meta
+            name="description"
+            content="mcp-fast-cli keeps MCP servers warm behind a local daemon so deterministic CLI workflows stay fast, scriptable, and honest."
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            :root {
+                --bg: #f7f3ea;
+                --ink: #111111;
+                --ink-soft: #38332a;
+                --paper: #fffdf6;
+                --line: #d8cfbc;
+                --accent: #c74a20;
+                --accent-soft: #f1b391;
+                --ok: #1f6f50;
+                --shadow: 0 16px 40px rgba(17, 17, 17, 0.1);
+                --radius: 18px;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            html,
+            body {
+                margin: 0;
+                padding: 0;
+                color: var(--ink);
+                background: var(--bg);
+                font-family:
+                    "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+            }
+
+            body::before,
+            body::after {
+                content: "";
+                position: fixed;
+                z-index: -1;
+                filter: blur(2px);
+                pointer-events: none;
+            }
+
+            body::before {
+                top: -120px;
+                right: -60px;
+                width: 420px;
+                height: 420px;
+                border-radius: 43% 57% 64% 36% / 37% 41% 59% 63%;
+                background: radial-gradient(
+                    circle at 30% 30%,
+                    #ffd7b9,
+                    #edb690 56%,
+                    transparent 70%
+                );
+                opacity: 0.58;
+            }
+
+            body::after {
+                bottom: -180px;
+                left: -90px;
+                width: 500px;
+                height: 500px;
+                border-radius: 58% 42% 36% 64% / 53% 31% 69% 47%;
+                background: radial-gradient(
+                    circle at 70% 25%,
+                    #f6d372,
+                    #dfac3d 50%,
+                    transparent 70%
+                );
+                opacity: 0.32;
+            }
+
+            .shell {
+                max-width: 1080px;
+                margin: 0 auto;
+                padding: 24px 18px 64px;
+            }
+
+            .topbar {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 14px;
+                margin-bottom: 34px;
+            }
+
+            .brand {
+                font-weight: 700;
+                letter-spacing: 0.02em;
+                font-size: 1.06rem;
+            }
+
+            .tag {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                border: 1px solid var(--line);
+                border-radius: 999px;
+                padding: 6px 12px;
+                background: var(--paper);
+                font-family: "IBM Plex Mono", ui-monospace, monospace;
+                font-size: 0.78rem;
+            }
+
+            .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 999px;
+                background: var(--ok);
+                box-shadow: 0 0 0 6px rgba(31, 111, 80, 0.13);
+                animation: pulse 1.8s infinite;
+            }
+
+            .hero {
+                background: linear-gradient(
+                    140deg,
+                    rgba(255, 255, 255, 0.9),
+                    rgba(247, 242, 232, 0.88)
+                );
+                border: 1px solid var(--line);
+                border-radius: 24px;
+                box-shadow: var(--shadow);
+                padding: 34px 28px;
+                overflow: hidden;
+                position: relative;
+            }
+
+            .hero::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background:
+                    linear-gradient(
+                        to right,
+                        rgba(199, 74, 32, 0.1),
+                        transparent 30%
+                    ),
+                    repeating-linear-gradient(
+                        to right,
+                        transparent 0,
+                        transparent 24px,
+                        rgba(17, 17, 17, 0.03) 25px
+                    );
+                pointer-events: none;
+            }
+
+            h1 {
+                margin: 0;
+                font-size: clamp(2.1rem, 7vw, 4.4rem);
+                line-height: 0.96;
+                letter-spacing: -0.03em;
+                max-width: 18ch;
+                position: relative;
+            }
+
+            .lead {
+                margin-top: 16px;
+                max-width: 65ch;
+                color: var(--ink-soft);
+                font-size: clamp(1.03rem, 2.1vw, 1.24rem);
+                line-height: 1.45;
+                position: relative;
+            }
+
+            .cta {
+                margin-top: 24px;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                position: relative;
+            }
+
+            .btn {
+                border-radius: 12px;
+                border: 1px solid var(--ink);
+                background: var(--ink);
+                color: #fff;
+                text-decoration: none;
+                font-weight: 700;
+                padding: 11px 14px;
+                transition:
+                    transform 140ms ease,
+                    box-shadow 140ms ease;
+            }
+
+            .btn.alt {
+                background: transparent;
+                color: var(--ink);
+                border-color: var(--line);
+            }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 20px rgba(17, 17, 17, 0.14);
+            }
+
+            .grid {
+                margin-top: 22px;
+                display: grid;
+                grid-template-columns: repeat(12, 1fr);
+                gap: 14px;
+            }
+
+            .panel {
+                background: var(--paper);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 16px 16px 15px;
+                box-shadow: 0 8px 16px rgba(17, 17, 17, 0.05);
+            }
+
+            .panel h2 {
+                margin: 2px 0 10px;
+                font-size: 1.1rem;
+                letter-spacing: -0.01em;
+            }
+
+            .panel p {
+                margin: 0;
+                color: var(--ink-soft);
+                line-height: 1.45;
+            }
+
+            .panel strong {
+                color: var(--ink);
+            }
+
+            .span-7 {
+                grid-column: span 7;
+            }
+            .span-5 {
+                grid-column: span 5;
+            }
+            .span-4 {
+                grid-column: span 4;
+            }
+            .span-8 {
+                grid-column: span 8;
+            }
+            .span-12 {
+                grid-column: span 12;
+            }
+
+            .terminal {
+                margin-top: 24px;
+                border-radius: 16px;
+                border: 1px solid #3f3b34;
+                overflow: hidden;
+                box-shadow: 0 16px 30px rgba(17, 17, 17, 0.17);
+                background: #181713;
+                color: #eee6d7;
+                font-family: "IBM Plex Mono", ui-monospace, monospace;
+            }
+
+            .terminal-head {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                padding: 10px 12px;
+                border-bottom: 1px solid #3f3b34;
+                background: #24221d;
+                font-size: 0.78rem;
+                color: #cabca4;
+            }
+
+            .terminal-head span {
+                width: 10px;
+                height: 10px;
+                border-radius: 999px;
+                display: inline-block;
+            }
+
+            .terminal-head .r {
+                background: #de604d;
+            }
+            .terminal-head .y {
+                background: #e1a33e;
+            }
+            .terminal-head .g {
+                background: #67b069;
+            }
+
+            pre {
+                margin: 0;
+                padding: 14px;
+                white-space: pre-wrap;
+                line-height: 1.5;
+                font-size: 0.88rem;
+                overflow-x: auto;
+            }
+
+            .muted {
+                color: #a89c89;
+            }
+
+            .honesty {
+                margin-top: 28px;
+                border: 1px dashed #be8a74;
+                border-radius: var(--radius);
+                padding: 18px;
+                background: linear-gradient(
+                    to bottom right,
+                    rgba(255, 255, 255, 0.6),
+                    rgba(241, 179, 145, 0.18)
+                );
+            }
+
+            .honesty h2 {
+                margin: 0 0 8px;
+                font-size: 1.25rem;
+            }
+
+            .honesty ul {
+                margin: 0;
+                padding-left: 20px;
+                color: var(--ink-soft);
+                line-height: 1.55;
+            }
+
+            .fade {
+                opacity: 0;
+                transform: translateY(14px);
+                transition:
+                    opacity 420ms ease,
+                    transform 420ms ease;
+            }
+
+            .fade.show {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+            footer {
+                margin-top: 30px;
+                color: var(--ink-soft);
+                font-size: 0.9rem;
+                border-top: 1px solid var(--line);
+                padding-top: 18px;
+            }
+
+            @keyframes pulse {
+                0%,
+                100% {
+                    transform: scale(1);
+                }
+                50% {
+                    transform: scale(1.09);
+                }
+            }
+
+            @media (max-width: 840px) {
+                .span-7,
+                .span-5,
+                .span-4,
+                .span-8 {
+                    grid-column: span 12;
+                }
+                .hero {
+                    padding: 24px 18px;
+                }
+                .shell {
+                    padding: 16px 14px 44px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main class="shell">
+            <div class="topbar fade">
+                <div class="brand">mcp-fast-cli</div>
+                <div class="tag">
+                    <i class="dot"></i> deterministic MCP transport
+                </div>
+            </div>
+
+            <section class="hero fade">
+                <h1>Use MCP servers like a machine, not a guessing engine.</h1>
+                <p class="lead">
+                    <strong>mcp-fast-cli</strong> keeps MCP servers warm in a
+                    local daemon, so your CLI calls are fast and repeatable. You
+                    can run structured workflows, scripts, and automations with
+                    <strong>zero LLM dependency</strong>.
+                </p>
+                <div class="cta">
+                    <a
+                        class="btn alt"
+                        href="https://github.com/mrorigo/mcp-fast-cli/README.md"
+                        >README</a
+                    >
+                    <a
+                        class="btn alt"
+                        href="https://github.com/mrorigo/mcp-fast-cli"
+                        >GitHub Repo</a
+                    >
+                </div>
+            </section>
+
+            <section class="grid">
+                <article class="panel span-7 fade">
+                    <h2>What It Actually Solves</h2>
+                    <p>
+                        Typical MCP CLIs pay startup costs every invocation:
+                        spawn process, negotiate protocol, then execute. This
+                        daemon does that once, then routes calls over localhost
+                        HTTP.
+                        <strong>Same tools, less waiting.</strong>
+                    </p>
+                </article>
+                <article class="panel span-5 fade">
+                    <h2>Who This Is For</h2>
+                    <p>
+                        Engineers building deterministic pipelines: shell
+                        scripts, CI jobs, local automations, batch workflows. If
+                        you need strict inputs and stable outputs, this is your
+                        lane.
+                    </p>
+                </article>
+                <article class="panel span-4 fade">
+                    <h2>No LLM Required</h2>
+                    <p>
+                        LLMs are optional. Use MCP tools directly with explicit
+                        JSON parameters and predictable execution.
+                    </p>
+                </article>
+                <article class="panel span-8 fade">
+                    <h2>One Daemon, Many Servers</h2>
+                    <p>
+                        `mcp_servers.json` defines multiple MCP server processes
+                        plus per-server `args` and `env`. The daemon builds a
+                        routing table from tool names and dispatches calls to
+                        the right backend.
+                    </p>
+                </article>
+            </section>
+
+            <section class="terminal fade" aria-label="Terminal Example">
+                <div class="terminal-head">
+                    <span class="r"></span><span class="y"></span
+                    ><span class="g"></span>
+                    local deterministic workflow
+                </div>
+                <pre><span class="muted"># 1) Start persistent daemon</span>
+$ cargo run --release -- daemon --config mcp_servers.json
+
+<span class="muted"># 2) Execute fast repeatable calls (no model involved)</span>
+$ cargo run --release -- list-tools
+$ cargo run --release -- call-tool read_query --params '{"query":"SELECT 1"}'
+
+<span class="muted"># 3) Use in scripts/CI exactly the same way</span>
+$ ./scripts/nightly-sync.sh</pre>
+            </section>
+
+            <section class="honesty fade">
+                <h2>Honest Constraints</h2>
+                <ul>
+                    <li>
+                        This does not make tools themselves faster; it removes
+                        repeated startup and handshake overhead.
+                    </li>
+                    <li>
+                        It is local-first: daemon and clients talk over
+                        `127.0.0.1` by design.
+                    </li>
+                    <li>
+                        Determinism still depends on the MCP tools you call and
+                        the parameters you provide.
+                    </li>
+                </ul>
+            </section>
+
+            <footer class="fade">
+                Built for practical workflows where correctness and speed matter
+                more than novelty.
+            </footer>
+        </main>
+
+        <script>
+            const io = new IntersectionObserver(
+                (entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add("show");
+                            io.unobserve(entry.target);
+                        }
+                    }
+                },
+                { threshold: 0.14 },
+            );
+
+            document.querySelectorAll(".fade").forEach((el, i) => {
+                el.style.transitionDelay = `${Math.min(i * 55, 320)}ms`;
+                io.observe(el);
+            });
+        </script>
+    </body>
+</html>
